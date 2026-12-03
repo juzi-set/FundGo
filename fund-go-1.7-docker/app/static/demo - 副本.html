@@ -1,0 +1,1583 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>本地 AI 记账 · 风格迭代演示</title>
+  <link rel="stylesheet" href="style.css" />
+  <style>
+/* ===== 内联设计系统（兜底：确保单文件也能完整呈现样式） ===== */
+/* ============================================================
+   本地 AI 记账 · 视觉风格迭代
+   参考风格：现代极简 SaaS 仪表盘
+   - 主色近黑（导航 / 主按钮 / 强调）
+   - 白卡片：大圆角、无边框、极浅阴影，靠底色差分层
+   - 克制的灰阶文字层级 + 大量留白
+   - 组件圆角、胶囊按钮、柔和分段/标签
+   ============================================================ */
+
+:root {
+  /* 背景与表面 */
+  --bg: #f6f7f9;            /* 页面主背景：浅灰白 */
+  --panel: #ffffff;         /* 卡片 / 内容表面 */
+  --surface-2: #f1f2f4;     /* 输入框 / 胶囊底 / 浅灰块 */
+
+  /* 文字 */
+  --ink: #15171c;           /* 主文字（近黑） */
+  --ink-2: #3a3f47;         /* 次级文字 */
+  --muted: #8a909c;         /* 说明 / 次要文字（灰） */
+
+  /* 主色：近黑（参考图主按钮 / 导航底） */
+  --primary: #14161a;
+  --primary-2: #2a2d33;     /* hover */
+
+  /* 强调蓝（点缀 / 链接 / 焦点环） */
+  --brand: #3b6ef5;
+
+  /* 财务语义色（参考图红 / 绿点） */
+  --red: #e5484d;
+  --green: #18a558;
+  --red-soft: #fdecec;
+  --green-soft: #e7f6ee;
+
+  /* 极淡分隔线（卡片主要靠阴影与底色差） */
+  --line: #eceef1;
+
+  /* 圆角 */
+  --r-card: 20px;
+  --r-md: 12px;
+  --r-sm: 10px;
+  --r-pill: 999px;
+
+  /* 阴影（极浅、柔和） */
+  --shadow: 0 1px 2px rgba(17, 20, 30, .04), 0 8px 24px rgba(17, 20, 30, .06);
+  --shadow-sm: 0 1px 2px rgba(17, 20, 30, .05);
+  --shadow-pop: 0 12px 40px rgba(17, 20, 30, .16);
+
+  /* 间距节奏 */
+  --gap: 20px;
+  --pad: 24px;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+               "Microsoft YaHei", sans-serif;
+  background: var(--bg); color: var(--ink); font-size: 14px; line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ===================== 可折叠导航栏（悬浮向右划出，折叠态仅留图标） ===================== */
+.sidebar {
+  position: fixed; inset: 0 auto 0 0; width: 64px;          /* 折叠态：仅图标，透明无黑底 */
+  background: transparent; color: var(--ink-2);
+  display: flex; flex-direction: column; align-items: stretch;
+  padding: 18px 12px; z-index: 30; overflow: hidden;
+  transition: width .32s cubic-bezier(.4,0,.2,1),
+              background .26s ease,
+              padding .32s cubic-bezier(.4,0,.2,1),
+              box-shadow .3s ease;
+}
+.brand { display: flex; align-items: center; gap: 12px; padding: 0 0 22px; transition: padding .25s ease; }
+.brand-mark {
+  width: 40px; height: 40px; border-radius: 12px; flex: 0 0 auto;
+  background: transparent;            /* 折叠态：纯 emoji 落在白底上，无灰底框 */
+  display: flex; align-items: center; justify-content: center; font-size: 21px;
+}
+.brand-text { font-size: 16px; font-weight: 700; color: #fff; line-height: 1.2; white-space: nowrap; }
+.brand-text small {
+  display: block; font-weight: 400; font-size: 11px;
+  color: rgba(255, 255, 255, .5); margin-top: 3px; white-space: nowrap;
+}
+
+/* 折叠态：隐藏文字 / 导航 / 底部——不占空间、不漂移，仅留 🐧 */
+.sidebar .brand-text,
+.sidebar .nav,
+.sidebar .sidebar-foot {
+  opacity: 0; width: 0; height: 0; overflow: hidden; pointer-events: none;
+  transition: opacity .18s ease;
+}
+
+.nav { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
+.nav button {
+  display: flex; align-items: center; gap: 12px;
+  border: none; background: transparent; color: #aeb2bd;
+  padding: 11px 14px; border-radius: 12px; cursor: pointer;
+  font-size: 14px; font-weight: 500; text-align: left; width: 100%; white-space: nowrap;
+  transition: background .15s ease, color .15s ease;
+}
+.nav button .ic {
+  width: 20px; height: 20px; flex: 0 0 auto;
+  display: flex; align-items: center; justify-content: center;
+}
+.nav button:hover { background: rgba(255, 255, 255, .06); color: #fff; }
+.nav button.active { background: rgba(255, 255, 255, .12); color: #fff; font-weight: 600; }
+
+.sidebar-foot { margin-top: auto; padding-top: 16px; border-top: 1px solid rgba(255, 255, 255, .08); }
+.sidebar .userbox { display: flex; flex-direction: column; gap: 8px; }
+.sidebar .userbox .who {
+  font-size: 13px; color: rgba(255, 255, 255, .7);
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  padding: 2px 4px 4px;
+}
+.sidebar .userbox .btn.ghost {
+  background: rgba(255, 255, 255, .08); color: #fff;
+  border: 1px solid rgba(255, 255, 255, .14); width: 100%;
+}
+.sidebar .userbox .btn.ghost:hover { background: rgba(255, 255, 255, .16); }
+
+/* 悬浮展开：导航栏向右划出，显示黑底与完整内容 */
+.sidebar:hover {
+  width: 250px; background: var(--primary); color: #aeb2bd;
+  padding: 22px 12px; box-shadow: 2px 0 28px rgba(17, 20, 30, .18);
+}
+.sidebar:hover .brand-mark { background: rgba(255, 255, 255, .1); }
+.sidebar:hover .brand-text,
+.sidebar:hover .nav,
+.sidebar:hover .sidebar-foot {
+  opacity: 1; width: auto; height: auto; overflow: visible; pointer-events: auto;
+}
+
+/* ===================== 主内容区 ===================== */
+.wrap { max-width: 1320px; margin: 0 0 0 64px; padding: 30px 40px 56px; transition: margin-left .32s cubic-bezier(.4,0,.2,1); }
+.sidebar:hover ~ .wrap { margin-left: 250px; }
+.tab { display: none; }
+.tab.active { display: block; }
+
+/* ===================== 卡片 ===================== */
+.card {
+  background: var(--panel); border: none;
+  border-radius: var(--r-card); padding: var(--pad);
+  box-shadow: var(--shadow); margin-bottom: var(--gap);
+}
+.card h3 { margin: 0 0 16px; font-size: 16px; font-weight: 600; color: var(--ink); letter-spacing: .2px; }
+
+/* 图表卡：与页面背景同色、不加阴影（平铺在背景上，不突出） */
+.card.chart-card { background: transparent; box-shadow: none; }
+
+/* ============ 趋势图：柱体动效 + 悬停高亮 + 金额气泡 ============ */
+.chart-box { position: relative; }
+
+/* 柱体：默认全部可见，悬停时未命中的柱子淡出 */
+.trend-svg .bar { transition: opacity .18s ease, filter .18s ease; cursor: pointer; }
+.trend-svg.has-hot .bar { opacity: .28; }
+.trend-svg.has-hot .bar.hot { opacity: 1; filter: drop-shadow(0 2px 6px rgba(17, 20, 30, .22)); }
+.trend-svg .xl { transition: fill .18s ease, font-weight .18s ease; }
+.trend-svg.has-hot .xl.hot { fill: var(--ink); font-weight: 700; }
+
+/* 金额气泡 */
+.chart-tip {
+  position: absolute; z-index: 12; pointer-events: none;
+  background: var(--primary); color: #fff;
+  border-radius: 10px; padding: 7px 11px;
+  box-shadow: 0 8px 22px rgba(17, 20, 30, .22);
+  white-space: nowrap; line-height: 1.45;
+  transform: translate(-50%, -100%);
+}
+.chart-tip[hidden] { display: none; }
+.chart-tip .tip-h {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 11px; color: rgba(255, 255, 255, .72);
+}
+.chart-tip .tip-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+.chart-tip .tip-v { font-size: 15px; font-weight: 700; letter-spacing: -.2px; margin-top: 1px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .trend-svg .bar, .trend-svg .xl { transition: none; }
+}
+
+.row { display: flex; gap: var(--gap); flex-wrap: wrap; }
+.row > * { flex: 1; min-width: 260px; }
+
+/* ===================== 统计指标卡 ===================== */
+.stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--gap); }
+.stat {
+  background: var(--panel); border: none;
+  border-radius: var(--r-card); padding: 20px 22px; box-shadow: var(--shadow);
+}
+.stat .k { color: var(--muted); font-size: 12.5px; font-weight: 500; }
+.stat .v { font-size: 30px; font-weight: 700; margin-top: 8px; color: var(--ink); letter-spacing: -.5px; line-height: 1.1; }
+.stat.income .v { color: var(--green); }
+.stat.expense .v { color: var(--red); }
+
+/* ===================== 按钮 / 输入 ===================== */
+select, input, textarea {
+  font: inherit; padding: 9px 12px; border: 1px solid var(--line);
+  border-radius: var(--r-sm); background: #fff; color: var(--ink); outline: none;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+select:focus, input:focus, textarea:focus {
+  border-color: var(--brand); box-shadow: 0 0 0 3px rgba(59, 110, 245, .14);
+}
+button.btn {
+  background: var(--primary); color: #fff; border: none; cursor: pointer;
+  font-weight: 600; border-radius: var(--r-pill); padding: 9px 18px; font-size: 14px;
+  transition: background .15s ease, transform .05s ease;
+}
+button.btn:hover { background: var(--primary-2); }
+button.btn:active { transform: translateY(1px); }
+button.btn.ghost { background: #fff; color: var(--ink); border: 1px solid var(--line); }
+button.btn.ghost:hover { background: var(--surface-2); }
+button.btn.danger { background: #fff; color: var(--red); border: 1px solid #f3c2c2; }
+button.btn.danger:hover { background: var(--red-soft); }
+button.btn:disabled { opacity: .5; cursor: not-allowed; }
+button.btn.block { width: 100%; margin-top: 8px; }
+button.btn.sm { padding: 5px 14px; font-size: 12.5px; }
+
+/* ===================== 工具栏 / 通用 ===================== */
+.toolbar { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-bottom: 18px; }
+.spacer { flex: 1; }
+.muted { color: var(--muted); }
+.hint { font-size: 12.5px; color: var(--muted); margin-top: 8px; line-height: 1.6; }
+
+/* ===================== 表格 ===================== */
+table { width: 100%; border-collapse: separate; border-spacing: 0; }
+th, td { text-align: left; padding: 11px 12px; border-bottom: 1px solid var(--line); }
+th { color: var(--muted); font-weight: 600; font-size: 12.5px; letter-spacing: .3px; }
+td.amt { text-align: right; font-variant-numeric: tabular-nums; }
+.amt.income { color: var(--green); }
+.amt.expense { color: var(--red); }
+
+.tag { display: inline-block; padding: 3px 10px; border-radius: var(--r-pill); font-size: 12px; background: var(--surface-2); color: var(--ink-2); }
+.pill { padding: 3px 10px; border-radius: var(--r-pill); font-size: 12px; font-weight: 500; }
+.pill.income { background: var(--green-soft); color: var(--green); }
+.pill.expense { background: var(--red-soft); color: var(--red); }
+
+.pager { display: flex; gap: 10px; align-items: center; justify-content: center; margin-top: 16px; }
+
+/* ===================== 图例 ===================== */
+.legend { display: flex; flex-wrap: wrap; gap: 10px 16px; margin-top: 12px; }
+.legend span { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; }
+.legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.legend .leg-item b { font-weight: 600; color: var(--ink); }
+.legend .leg-item em { font-style: normal; color: var(--muted); }
+.legend-lg { gap: 10px 18px; margin-top: 14px; }
+.legend-lg .leg-item { font-size: 13px; padding: 4px 6px; }
+
+/* ===================== 导入 ===================== */
+.dropzone {
+  border: 2px dashed #d7dae0; border-radius: var(--r-card); padding: 36px; text-align: center;
+  color: var(--muted); cursor: pointer; transition: .15s;
+}
+.dropzone:hover, .dropzone.drag { border-color: var(--brand); background: rgba(59, 110, 245, .05); color: var(--brand); }
+
+.map-table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+.map-table th, .map-table td { border: 1px solid var(--line); padding: 8px 10px; font-size: 13px; }
+.map-table th { background: #fafbfc; }
+
+/* ===================== 智能问答 · ChatGPT 式对话流 ===================== */
+.qa-thread {
+  margin-top: 16px;
+  max-height: min(62vh, 680px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 2px;
+  scrollbar-width: thin;
+  scroll-behavior: smooth;
+}
+.qa-msg { display: flex; gap: 12px; align-items: flex-start; }
+.qa-msg.user { flex-direction: row-reverse; }
+.qa-avatar {
+  width: 34px; height: 34px; border-radius: 50%;
+  flex: 0 0 auto;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 700; color: #fff;
+  box-shadow: 0 1px 2px rgba(20,22,26,.12);
+  user-select: none;
+}
+.qa-msg.ai .qa-avatar { background: var(--brand); }
+.qa-msg.user .qa-avatar { background: var(--primary); }
+.qa-bubble {
+  padding: 13px 16px;
+  border-radius: var(--r-md);
+  font-size: 14px; line-height: 1.65; color: var(--ink);
+  box-shadow: 0 1px 2px rgba(20,22,26,.05);
+  animation: qaPop .22s ease;
+}
+.qa-msg.ai .qa-bubble {
+  background: #e8f0fc;
+  border: 1px solid #cfe0f7;
+  border-top-left-radius: 4px;
+  flex: 1 1 auto; min-width: 0;
+  max-width: 92%; align-self: flex-start;
+  box-shadow: 0 1px 3px rgba(20,22,26,.08);
+}
+.qa-msg.user .qa-bubble {
+  background: var(--primary);
+  color: #fff;
+  border-top-right-radius: 4px;
+  max-width: 70%;
+}
+.qa-msg.user .qa-bubble .muted { color: rgba(255,255,255,.72); }
+.qa-suggest { margin-top: 8px; color: var(--muted); font-size: 13px; }
+@keyframes qaPop { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (max-width: 640px) {
+  .qa-avatar { width: 30px; height: 30px; font-size: 11px; }
+  .qa-msg.user .qa-bubble { max-width: 82%; }
+  .qa-thread { max-height: min(70vh, 560px); }
+}
+.chart-half { flex: 1; min-width: 240px; }
+.chart-half h4, .qa-chart h4, .qa-detail h4 { margin: 4px 0 10px; font-size: 13px; color: var(--muted); font-weight: 600; }
+.qa-chart { margin-top: 14px; }
+.qa-detail { margin-top: 14px; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { background: var(--surface-2); border-radius: var(--r-pill); padding: 6px 12px; font-size: 12.5px; color: var(--ink-2); cursor: pointer; transition: .15s; }
+.chip:hover { background: #e7e9ed; }
+
+/* ===================== 分类板块：贴纸拼贴 · 自由布局（遵循 design.md 手册） ===================== */
+.cat-collage {
+  display: flex; flex-wrap: wrap; align-items: flex-start;
+  gap: 22px 18px; padding: 12px 4px 4px;
+}
+#cat-list { display: contents; }
+.cat-sticker {
+  position: relative;
+  flex: 1 1 232px; max-width: var(--w, 284px); min-width: 208px;
+  background: var(--tint, #fff);
+  border: 1px solid rgba(17, 20, 30, .06);
+  border-radius: 14px;
+  padding: 20px 16px 15px;
+  box-shadow: 0 6px 16px rgba(17, 20, 30, .12);
+  transform: rotate(var(--rot, 0deg));
+  transition: transform .18s ease, box-shadow .18s ease;
+}
+.cat-sticker:hover {
+  transform: rotate(0deg) translateY(-4px);
+  box-shadow: 0 14px 30px rgba(17, 20, 30, .18);
+  z-index: 4;
+}
+.cat-sticker .sticker-tape {
+  position: absolute; top: -9px; left: 50%;
+  width: 66px; height: 18px;
+  transform: translateX(-50%) rotate(-2.5deg);
+  background: rgba(255, 255, 255, .6);
+  border: 1px solid rgba(17, 20, 30, .06);
+  box-shadow: 0 1px 2px rgba(17, 20, 30, .08);
+}
+.cat-sticker .sticker-head { display: flex; align-items: center; gap: 10px; }
+.cat-sticker .sticker-icon {
+  width: 40px; height: 40px; flex: 0 0 auto; border-radius: 11px;
+  display: flex; align-items: center; justify-content: center; font-size: 20px;
+}
+.cat-sticker .sticker-title { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.cat-sticker .sticker-title b { font-size: 16px; font-weight: 600; color: var(--ink); line-height: 1.2; }
+.cat-sticker .sticker-kw { margin-top: 12px; }
+/* 操作按钮与二级分类默认隐藏，点击卡片（.active）后才弹出 */
+.cat-sticker:not(.active) { cursor: pointer; }
+.cat-sticker .sticker-foot { display: none; align-items: center; gap: 6px; margin-top: 14px; flex-wrap: wrap; }
+.cat-sticker.active .sticker-foot { display: flex; }
+.cat-sticker .cat-subs { display: none; margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(17, 20, 30, .08); }
+.cat-sticker.active.open .cat-subs { display: block; }
+
+/* 新增分类贴纸 */
+.cat-add-sticker { background: #fff; border: 1.5px dashed rgba(17, 20, 30, .18); box-shadow: 0 6px 16px rgba(17, 20, 30, .10); cursor: pointer; }
+.cat-add-sticker.active, .cat-add-sticker:hover { border-color: #3b6ef5; }
+.cat-add-sticker .cat-add-trigger { display: flex; align-items: center; gap: 12px; }
+.cat-add-sticker .add-plus {
+  width: 44px; height: 44px; flex: 0 0 auto; border-radius: 12px;
+  background: rgba(59, 110, 245, .10); color: #3b6ef5;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 26px; font-weight: 300; line-height: 1;
+}
+.cat-add-sticker .cat-add-trigger b { font-size: 16px; font-weight: 600; color: #14161a; }
+.cat-add-sticker .cat-add-hint { font-size: 12px; color: #8a8f98; margin-top: 2px; }
+.cat-add-sticker .cat-add-form { display: none; margin-top: 14px; flex-direction: column; gap: 10px; }
+.cat-add-sticker.open .cat-add-trigger { display: none; }
+.cat-add-sticker.open { cursor: default; }
+.cat-add-sticker.open .cat-add-form { display: flex; }
+.cat-add-sticker .cat-add-form .row { display: flex; gap: 8px; flex-wrap: wrap; }
+.cat-add-sticker .cat-add-form input,
+.cat-add-sticker .cat-add-form select { padding: 7px 9px; font-size: 13px; border: 1px solid #ddd; border-radius: 9px; font-family: inherit; background: #fff; color: #333; }
+.cat-add-sticker .cat-add-form input { flex: 1; min-width: 0; }
+.cat-add-sticker .cat-add-form .hint { margin-top: 0; }
+/* 二级分类：与贴纸按钮统一的描边胶囊样式 */
+#tab-cat button.btn.sub-toggle { display: inline-flex; align-items: center; gap: 5px; }
+#tab-cat button.btn.sub-toggle[aria-expanded="true"] { background: #f5f5f5; }
+#tab-cat .sub-toggle .sub-count {
+  min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px;
+  background: #f0f1f3; color: #6b7280; font-size: 10px; line-height: 16px; text-align: center;
+}
+#tab-cat .sub-toggle .sub-caret { color: #8a8f98; font-size: 10px; }
+#tab-cat .sub-item {
+  display: flex; align-items: center; gap: 6px; padding: 6px 7px;
+  background: rgba(255, 255, 255, .62); border: 1px solid rgba(17, 20, 30, .06); border-radius: 10px;
+}
+#tab-cat .sub-item + .sub-item { margin-top: 6px; }
+#tab-cat .sub-item .sub-name { display: flex; align-items: center; gap: 5px; flex: 1; min-width: 0; font-size: 12px; color: #333; }
+#tab-cat .sub-item .sub-emoji { flex: 0 0 20px; width: 20px; text-align: center; }
+#tab-cat .sub-item .sub-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#tab-cat .sub-item .sub-name .muted { flex: 0 0 auto; font-size: 10px; }
+#tab-cat .sub-item button.btn { flex: 0 0 auto; }
+#tab-cat button.btn.add-sub-btn {
+  display: flex; align-items: center; justify-content: center; width: 100%; margin-top: 8px;
+  padding: 6px 10px; border-style: dashed; border-radius: 10px;
+  background: rgba(255, 255, 255, .45); color: #555;
+}
+#tab-cat button.btn.add-sub-btn:hover { background: #fff; }
+#tab-cat .sub-empty { padding: 4px 2px 8px; color: #8a8f98; font-size: 12px; }
+
+/* 类型标签（手册 4.3） */
+#tab-cat .pill { border-radius: 10px; font-size: 11px; padding: 2px 8px; font-weight: 500; }
+#tab-cat .pill.expense { background: #ffe5e5; color: #e74c3c; }
+#tab-cat .pill.income  { background: #d1fae5; color: #10b981; }
+#tab-cat .pill.both    { background: #dbeafe; color: #1d4ed8; }
+
+/* 关键词 chips（手册 4.3） */
+#tab-cat .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+#tab-cat .chip { background: #f5f5f5; color: #555; border-radius: 14px; padding: 3px 10px; font-size: 11px; }
+#tab-cat .chip:hover { background: #ececec; }
+
+/* 按钮（手册 4.1） */
+#tab-cat button.btn { background: #fff; border: 1px solid #ddd; color: #333; border-radius: 12px; padding: 4px 14px; font-size: 13px; cursor: pointer; font-family: inherit; transition: background .15s; }
+#tab-cat button.btn:hover { background: #f5f5f5; }
+#tab-cat button.btn.ghost { border-color: #e5e7eb; color: #333; }
+#tab-cat button.btn.danger { border-color: #f5c6c6; color: #e74c3c; }
+#tab-cat button.btn.danger:hover { background: #ffe5e5; }
+#tab-cat button.btn.sm { padding: 3px 10px; font-size: 11px; }
+#tab-cat button.btn:not(.ghost):not(.danger) { background: #1a1a2e; border-color: #1a1a2e; color: #fff; border-radius: 8px; }
+#tab-cat button.btn:not(.ghost):not(.danger):hover { background: #2d2d4a; }
+#tab-cat .link-btn { color: #3b82f6; font-size: 12.5px; }
+#tab-cat .link-btn:hover { color: #1d4ed8; }
+
+@media (max-width: 640px) {
+  .cat-collage { gap: 16px; }
+  .cat-sticker { flex: 1 1 100%; max-width: none; transform: none !important; }
+  .cat-sticker:hover { transform: none !important; }
+}
+.link-btn {
+  background: none; border: none; padding: 2px 0; cursor: pointer;
+  color: var(--brand); font-size: 12.5px; font-family: inherit; font-weight: 500;
+}
+.link-btn:hover { color: var(--primary); text-decoration: underline; }
+.chip.kw { display: inline-flex; align-items: center; gap: 6px; padding-right: 8px; }
+.chip.kw .x { cursor: pointer; opacity: .5; font-size: 15px; line-height: 1; }
+.chip.kw .x:hover { opacity: 1; color: var(--red); }
+
+/* ===================== 流水表 / 列宽拖拽 ===================== */
+#tx-table { table-layout: fixed; width: max-content; min-width: 100%; }
+#tx-table th { position: relative; vertical-align: top; white-space: nowrap; overflow: hidden; }
+#tx-table td { vertical-align: top; word-break: break-word; overflow-wrap: anywhere; }
+#tx-table .tx-note { white-space: normal; }
+#tx-table td[data-col="direction"], #tx-table th[data-col="direction"] { white-space: nowrap; }
+#tx-table .tx-op { white-space: nowrap; }
+.row-link {
+  background: none; border: none; padding: 4px 6px; cursor: pointer;
+  color: var(--muted); font-size: 12.5px; font-family: inherit; font-weight: 500; line-height: 1;
+}
+.row-link:hover { color: var(--brand); }
+.row-link.danger:hover { color: var(--red); }
+.col-resizer { position: absolute; top: 0; right: -3px; width: 7px; height: 100%; cursor: col-resize; user-select: none; z-index: 2; }
+.col-resizer:hover { background: var(--brand); opacity: .35; }
+.tx-edit-input { width: 100%; box-sizing: border-box; padding: 6px 8px; font-size: 13px; }
+.col-hidden { display: none !important; }
+
+/* 流水「显示列」下拉 */
+.cols-details { position: relative; border: 1px solid var(--line); border-radius: var(--r-sm); padding: 6px 12px; cursor: pointer; user-select: none; background: #fff; }
+.cols-details > summary { list-style: none; font-size: 13px; color: var(--muted); }
+.cols-details > summary::-webkit-details-marker { display: none; }
+.cols-details[open] { z-index: 20; }
+.cols-toggles {
+  position: absolute; top: 110%; left: 0; min-width: 170px;
+  background: #fff; border: 1px solid var(--line); border-radius: var(--r-md);
+  box-shadow: var(--shadow-pop); padding: 10px 12px;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.cols-toggles label { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
+.cols-toggles input { cursor: pointer; }
+
+/* ===================== 环形图（饼图） ===================== */
+.donut { display: block; margin: 0 auto; overflow: visible; }
+.donut .slice path {
+  transition: transform .15s ease, filter .15s ease;
+  transform-box: view-box; transform-origin: 110px 110px;
+}
+.donut .slice:hover path { transform: scale(1.045); filter: drop-shadow(0 2px 6px rgba(0, 0, 0, .2)); }
+
+/* ===================== 分类排行（横向条形） ===================== */
+.rank-row { display: grid; grid-template-columns: 100px 1fr 92px 48px; align-items: center; gap: 12px; padding: 8px 0; font-size: 13px; }
+.rank-name { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rank-track { background: #eef0f3; border-radius: 8px; height: 16px; overflow: hidden; }
+.rank-bar {
+  display: block; height: 100%; border-radius: 8px;
+  transform-origin: left center; transform: scaleX(1);
+  transition: width .45s ease;
+}
+.rank-bar.grow { animation: rankGrow .55s cubic-bezier(.22, .68, .32, 1) backwards; }
+@keyframes rankGrow {
+  from { transform: scaleX(0); }
+  to   { transform: scaleX(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rank-bar.grow { animation: none; }
+}
+.rank-val { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.rank-pct { text-align: right; color: var(--muted); font-size: 12px; }
+
+/* ===================== 仪表盘工具栏 / 自定义区间 ===================== */
+.dash-toolbar { gap: 12px; }
+.dash-custom { display: inline-flex; align-items: center; gap: 8px; }
+.dash-custom input[type=date] { padding: 7px 10px; }
+
+/* ===================== Toast ===================== */
+.toast {
+  position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%);
+  background: var(--primary); color: #fff; padding: 12px 20px; border-radius: var(--r-md);
+  box-shadow: var(--shadow-pop); opacity: 0; pointer-events: none; transition: .25s; z-index: 50; font-size: 14px;
+}
+.toast.show { opacity: 1; }
+
+/* ===================== 弹窗 ===================== */
+.modal {
+  position: fixed; inset: 0; z-index: 60; padding: 20px;
+  display: none; align-items: center; justify-content: center;
+  background: rgba(17, 20, 30, .4); backdrop-filter: blur(2px);
+}
+.modal.show { display: flex; }
+.modal-card {
+  background: var(--panel); border-radius: var(--r-card); padding: 26px;
+  width: 100%; max-width: 480px; box-shadow: var(--shadow-pop);
+  max-height: 90vh; overflow: auto;
+}
+.modal-card h3 { margin: 0 0 8px; font-size: 18px; font-weight: 700; color: var(--ink); }
+.modal-sub { font-size: 12.5px; margin: 0 0 18px; color: var(--muted); }
+.modal-sep { border: none; border-top: 1px solid var(--line); margin: 18px 0; }
+.modal-actions { margin-top: 16px; display: flex; gap: 10px; justify-content: flex-end; }
+.modal .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+.modal .field:last-child { margin-bottom: 0; }
+.modal .field label { font-size: 12.5px; color: var(--muted); }
+.modal .field input { width: 100%; }
+.modal .field-row { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
+.modal .field-row > .field { flex: 1; min-width: 140px; margin-bottom: 0; }
+.modal .field-row > input { flex: 1 1 auto; width: auto; min-width: 0; }
+.modal .field-row > .btn { flex: 0 0 auto; }
+
+/* ===================== 错误提示 ===================== */
+.err { color: var(--red); font-size: 12.5px; line-height: 1.5; min-height: 17px; margin-top: 6px; word-break: break-all; }
+.err:empty { min-height: 0; margin-top: 0; }
+
+/* ===================== 响应式：窄屏退回顶部栏 ===================== */
+@media (max-width: 900px) {
+  /* nav-hover-sticky-fix-2026-11：连 :hover 态一起中和，避免触屏粘滞把导航条锁成 250px */
+  .sidebar, .sidebar:hover {
+    position: static; width: 100%; max-width: 100%; min-width: 0; height: auto;
+    flex-direction: row; align-items: center;
+    gap: 8px; padding: 12px 16px; overflow-x: auto; background: var(--primary); color: #aeb2bd;
+    box-shadow: none; transition: none;
+  }
+  .sidebar .brand-mark { background: rgba(255, 255, 255, .1); }
+  .sidebar .brand-text,
+  .sidebar .nav,
+  .sidebar .sidebar-foot { opacity: 1; width: auto; height: auto; overflow: visible; pointer-events: auto; }
+  .brand { padding: 0 12px 0 0; }
+  .brand-text small { display: none; }
+  .nav { flex-direction: row; margin-top: 0; }
+  .nav button { width: auto; padding: 9px 12px; }
+  .sidebar-foot { margin-top: 0; margin-left: auto; border-top: none; padding-top: 0; }
+  .sidebar .userbox { flex-direction: row; }
+  .sidebar .userbox .btn.ghost { width: auto; }
+  .wrap { margin-left: 0; padding: 20px 16px 40px; max-width: none; }
+  .sidebar:hover ~ .wrap { margin-left: 0; }
+  /* nav-compact-userbox-2026-11：账户区与品牌同行，且明显小于品牌标题 */
+  .sidebar .brand { flex: 0 1 auto; gap: 8px; }
+  .sidebar .brand-mark { width: 30px; height: 30px; font-size: 17px; border-radius: 9px; }
+  .sidebar .brand-text { font-size: 15px; }
+  .sidebar .sidebar-foot { flex: 0 0 auto; margin-left: auto; }
+  .sidebar .userbox { gap: 5px; }
+  .sidebar .userbox .who { font-size: 11px; max-width: 86px; padding: 0; }
+  .sidebar .userbox .btn.ghost { font-size: 11px; padding: 3px 10px; line-height: 1.35; border-radius: 999px; }
+
+  .stat-grid { grid-template-columns: repeat(2, 1fr); }
+}
+
+  </style>
+  <style>
+    /* 演示页专属：避免被登录遮罩遮挡，并给演示角标 */
+    #login-overlay { display: none !important; }
+    .demo-badge {
+      position: fixed; top: 16px; right: 18px; z-index: 40;
+      background: var(--primary); color: #fff; font-size: 12px; font-weight: 600;
+      padding: 6px 12px; border-radius: 999px; box-shadow: var(--shadow-pop);
+      display: flex; align-items: center; gap: 6px;
+    }
+    .demo-badge .dot { width: 7px; height: 7px; border-radius: 50%; background: #2ecc71; }
+    .demo-note {
+      font-size: 12.5px; color: var(--primary);
+      background: rgba(20,22,26,.06); border: 1px dashed rgba(20,22,26,.18);
+      padding: 10px 14px; border-radius: 12px; margin-bottom: 18px; line-height: 1.6;
+    }
+  </style>
+</head>
+<body>
+  <div class="demo-badge"><span class="dot"></span>演示模式 · 静态数据</div>
+
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">🐧</div>
+      <div class="brand-text">本地 AI 记账<small>飞牛 NAS · 离线运行</small></div>
+    </div>
+    <nav class="nav">
+      <button data-tab="dash" class="active">
+        <span class="ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span>仪表盘
+      </button>
+      <button data-tab="tx">
+        <span class="ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg></span>流水
+      </button>
+      <button data-tab="import">
+        <span class="ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></span>导入
+      </button>
+      <button data-tab="cat">
+        <span class="ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg></span>分类
+      </button>
+      <button data-tab="qa">
+        <span class="ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg></span>智能问答
+      </button>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="userbox" id="userbox">
+        <span class="who">👤 admin</span>
+        <button class="btn ghost">账户</button>
+        <button class="btn ghost">退出</button>
+      </div>
+    </div>
+  </aside>
+
+  <div class="wrap">
+    <!-- 仪表盘 -->
+    <section class="tab active" id="tab-dash">
+      <!-- 趋势图置顶：全宽（高于「本月」选择窗） -->
+      <div class="card chart-card" style="margin-top:0">
+        <h3>近 12 个月收支趋势</h3>
+        <div class="chart-box">
+          <div id="trend"></div>
+          <div class="chart-tip" id="trend-tip" hidden></div>
+        </div>
+      </div>
+
+      <div class="toolbar dash-toolbar">
+        <select id="dash-range">
+          <option value="this_month" selected>本月</option>
+          <option value="last_month">上月</option>
+          <option value="this_quarter">本季度</option>
+          <option value="this_year">今年</option>
+          <option value="all">全部</option>
+        </select>
+        <span class="muted" id="dash-period">2026-10-01 ~ 2026-10-31</span>
+      </div>
+      <div class="demo-note">以下为演示数据（2026 年 10 月）。点击饼图扇区 / 排行条目 / 图例，可查看该分类逐笔明细（弹窗同样沿用新风格）。</div>
+
+      <div class="stat-grid" id="dash-stats"></div>
+
+      <!-- 双列网格：参照参考图排版（支出 / 收入占比） -->
+      <div class="row" style="margin-top:18px">
+        <div class="card chart-card">
+          <h3>支出分类占比</h3>
+          <div id="pie"></div>
+          <div class="legend" id="pie-legend"></div>
+        </div>
+        <div class="card chart-card">
+          <h3>收入分类占比</h3>
+          <div id="pie-income"></div>
+          <div class="legend" id="pie-income-legend"></div>
+        </div>
+      </div>
+
+      <!-- 双列网格（排行 / 月度堆叠） -->
+      <div class="row" style="margin-top:18px">
+        <div class="card chart-card">
+          <h3>支出分类排行 Top 10</h3>
+          <div id="rank"></div>
+        </div>
+        <div class="card chart-card">
+          <h3>月度分类支出（近 6 个月）</h3>
+          <div id="stacked"></div>
+          <div class="legend" id="stacked-legend"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 流水 -->
+    <section class="tab" id="tab-tx">
+      <div class="toolbar">
+        <select><option>全部时间</option><option selected>本月</option><option>上月</option><option>今年</option></select>
+        <select><option>全部方向</option><option>收入</option><option>支出</option></select>
+        <select><option>全部分类</option></select>
+        <input placeholder="搜索备注/商户/分类" style="min-width:180px" />
+        <button class="btn">查询</button>
+        <details class="cols-details">
+          <summary>显示列</summary>
+          <div class="cols-toggles">
+            <label><input type="checkbox" checked />日期</label>
+            <label><input type="checkbox" checked />分类</label>
+            <label><input type="checkbox" checked />账户</label>
+            <label><input type="checkbox" checked />交易对方</label>
+            <label><input type="checkbox" checked />备注</label>
+            <label><input type="checkbox" checked />金额</label>
+            <label><input type="checkbox" checked />方向</label>
+          </div>
+        </details>
+        <span class="spacer"></span>
+        <span class="muted">共 342 笔</span>
+      </div>
+
+      <div class="card chart-card" id="tx-chart-card">
+        <h3>当前筛选结果图表</h3>
+        <div class="row">
+          <div class="chart-half" style="flex:0 0 auto">
+            <h4>分类构成</h4>
+            <div id="tx-donut"></div>
+          </div>
+          <div class="chart-half">
+            <h4>分类占比（点击图例看该分类明细）</h4>
+            <div class="legend legend-lg" id="tx-donut-legend"></div>
+          </div>
+        </div>
+        <div class="muted" id="tx-chart-sum" style="margin-top:8px"></div>
+      </div>
+
+      <div class="card chart-card" style="padding:0;overflow:auto">
+        <table id="tx-table">
+          <thead><tr>
+            <th>方向</th><th>日期</th><th>分类</th><th>账户</th><th>交易对方/商户</th>
+            <th>备注</th><th style="text-align:right">金额</th><th>操作</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 导入 -->
+    <section class="tab" id="tab-import">
+      <div class="card">
+        <h3>1. 上传记账软件导出的 Excel / CSV</h3>
+        <div class="dropzone">点击或拖拽文件到此处（支持 .xlsx / .xlsm / .csv / .txt）</div>
+        <div class="hint">支持的来源：通用列映射 · 微信支付账单 · 支付宝账单 · 咔皮记账 · 银行流水。若列名对不上，下一步点预设按钮或手动指定即可。</div>
+      </div>
+      <div class="card">
+        <h3>2. 字段映射 <span class="muted">共 20 行 · 文件：微信支付账单.csv</span></h3>
+        <div class="toolbar">
+          <button class="btn ghost">自动识别</button>
+          <button class="btn ghost">微信账单</button>
+          <button class="btn ghost">支付宝账单</button>
+          <button class="btn ghost">咔皮记账</button>
+          <button class="btn ghost">银行流水</button>
+        </div>
+        <table class="map-table"><thead><tr><th>标准字段</th><th>对应来源列</th></tr></thead><tbody>
+          <tr><td><b>日期</b><br><span class="muted" style="font-size:12px">date</span></td><td>交易时间</td></tr>
+          <tr><td><b>金额</b><br><span class="muted" style="font-size:12px">amount</span></td><td>金额</td></tr>
+          <tr><td><b>分类</b><br><span class="muted" style="font-size:12px">category</span></td><td>交易类型</td></tr>
+          <tr><td><b>交易对方</b><br><span class="muted" style="font-size:12px">counterparty</span></td><td>交易对方</td></tr>
+          <tr><td><b>备注</b><br><span class="muted" style="font-size:12px">note</span></td><td>商品</td></tr>
+        </tbody></table>
+        <h3 style="margin-top:16px">数据预览（前 20 行）</h3>
+        <div style="overflow:auto;max-height:320px"><table class="map-table"><thead><tr><th>交易时间</th><th>金额</th><th>交易类型</th><th>交易对方</th><th>商品</th></tr></thead>
+          <tbody>
+            <tr><td>2026-10-01 12:30</td><td>38.00</td><td>餐饮</td><td>麦当劳</td><td>麦辣鸡腿堡套餐</td></tr>
+            <tr><td>2026-10-01 19:05</td><td>126.50</td><td>购物</td><td>京东</td><td>猫粮 10kg</td></tr>
+            <tr><td>2026-10-02 08:12</td><td>6.00</td><td>交通</td><td>滴滴出行</td><td>快车</td></tr>
+            <tr><td>2026-10-02 21:40</td><td>59.90</td><td>餐饮</td><td>美团</td><td>小龙虾外卖</td></tr>
+            <tr><td>2026-10-03 10:00</td><td>3200.00</td><td>居住</td><td>房东</td><td>10月房租</td></tr>
+          </tbody></table></div>
+        <div class="toolbar" style="margin-top:16px">
+          <button class="btn">确认导入</button>
+          <span class="muted">已识别 20 行，预计导入 20 笔</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 分类 -->
+    <section class="tab" id="tab-cat">
+      <div class="card chart-card">
+        <h3>分类与关键词规则</h3>
+        <p class="muted" style="margin:-8px 0 4px">点任意分类卡片即可展开「修改 / 删除 / 二级分类」操作；右下角贴纸用于新增分类。</p>
+        <div class="cat-collage">
+          <div id="cat-list"></div>
+          <!-- 新增分类贴纸：默认只显示＋，点击后展开表单 -->
+          <div class="cat-sticker cat-add-sticker" id="cat-add-sticker">
+            <span class="sticker-tape"></span>
+            <div class="cat-add-trigger">
+              <span class="add-plus">＋</span>
+              <div class="sticker-title">
+                <b>新增分类</b>
+                <span class="cat-add-hint">点此添加一级分类</span>
+              </div>
+            </div>
+            <div class="cat-add-form">
+              <input id="cat-name" placeholder="分类名称（如：宠物）" />
+              <div class="row">
+                <select id="cat-type"><option value="expense">支出</option><option value="income">收入</option><option value="both">收支皆可</option></select>
+                <input id="cat-icon" placeholder="图标 emoji" style="max-width:90px" value="🏷️" />
+                <input id="cat-color" placeholder="颜色 #hex" style="max-width:110px" value="#3b6ef5" />
+              </div>
+              <input id="cat-keywords" placeholder="关键词（逗号分隔，如：猫,狗,宠物医院）" style="flex:3" />
+              <button class="btn" id="cat-add">添加分类</button>
+              <div class="hint">导入或智能查询时，系统会按这些关键词自动把交易归入对应分类。</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 智能问答 -->
+    <section class="tab" id="tab-qa">
+      <div class="card chart-card">
+        <h3>用自然语言问账本（本地规则，无需联网）</h3>
+        <div class="toolbar">
+          <input id="qa-text" placeholder="例如：本月餐饮花了多少？上个月收入多少？今年结余？" style="flex:3" />
+          <button class="btn" id="qa-ask">问问看</button>
+        </div>
+        <div class="chips" style="margin-top:6px">
+          <span class="chip" data-q="本月餐饮支出多少">本月餐饮支出</span>
+          <span class="chip" data-q="上个月收入多少">上月收入</span>
+          <span class="chip" data-q="今年结余多少">今年结余</span>
+          <span class="chip" data-q="最近3个月交通花了多少">近3月交通</span>
+        </div>
+        <div id="qa-thread" class="qa-thread">
+          <div class="qa-msg ai">
+            <div class="qa-avatar">AI</div>
+            <div class="qa-bubble">
+              你好！我是智能记账助手。你可以问我关于账本的任何问题，例如：
+              <div class="qa-suggest">本月餐饮花了多少？ · 上个月收入多少？ · 今年结余多少？</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="hint" style="text-align:center;margin:14px 0 26px">本地 AI 记账 · 视觉风格迭代演示 · 数据均为示例</div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <!-- 分类明细下钻弹窗 -->
+  <div class="modal" id="cat-modal">
+    <div class="modal-card" style="max-width:680px">
+      <h3 id="cat-modal-title">分类明细</h3>
+      <p class="muted modal-sub" id="cat-modal-sub"></p>
+      <div style="max-height:60vh;overflow:auto">
+        <table class="map-table" id="cat-detail-table">
+          <thead><tr><th>日期</th><th>分类</th><th style="text-align:right">金额</th><th style="text-align:right">占该分类</th><th style="text-align:right">占总额</th><th>备注 / 商户</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="field-row modal-actions"><button class="btn ghost" id="cat-modal-close">关闭</button></div>
+    </div>
+  </div>
+
+  <!-- 分类 / 二级分类编辑 -->
+  <div class="modal" id="cat-edit-modal">
+    <div class="modal-card" style="max-width:560px">
+      <h3 id="ce-title">修改分类</h3>
+      <p class="muted modal-sub" id="ce-sub"></p>
+
+      <div class="field-row">
+        <div class="field" style="flex:2">
+          <label>名称</label>
+          <input id="ce-name" placeholder="分类名称" />
+        </div>
+        <div class="field" id="ce-parent-field" style="display:none;flex:2">
+          <label>所属一级分类</label>
+          <select id="ce-parent"></select>
+        </div>
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label>类型</label>
+          <select id="ce-type">
+            <option value="expense">支出</option>
+            <option value="income">收入</option>
+            <option value="both">收支皆可</option>
+          </select>
+        </div>
+        <div class="field" style="max-width:96px">
+          <label>图标</label>
+          <input id="ce-icon" placeholder="🏷️" style="text-align:center" />
+        </div>
+        <div class="field" style="max-width:120px">
+          <label>颜色</label>
+          <input id="ce-color" placeholder="#3b6ef5" />
+        </div>
+      </div>
+
+      <div class="field">
+        <label>关键词规则（命中即归入该分类）</label>
+        <div class="chips" id="ce-kws" style="margin-bottom:8px"></div>
+        <input id="ce-kw-input" placeholder="输入关键词后回车添加（也支持逗号分隔一次加多个）" />
+      </div>
+
+      <p class="err" id="ce-err"></p>
+      <hr class="modal-sep" />
+      <div class="field-row modal-actions">
+        <button class="btn ghost" id="ce-cancel">取消</button>
+        <button class="btn" id="ce-save">保存修改</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  "use strict";
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+
+  const PALETTE = ["#3b6ef5", "#FF7043", "#42A5F5", "#AB47BC", "#26A69A", "#EC407A",
+    "#66BB6A", "#FFA726", "#8D6E63", "#789262", "#5C6BC0", "#26C6DA",
+    "#9CCC65", "#90A4AE", "#E57373", "#BA68C8"];
+  const C_RED = "#e5484d", C_GREEN = "#18a558";   // 与最新设计 token 对齐
+
+  function fmt(n) {
+    const s = Math.abs(n).toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return (n < 0 ? "-" : "") + "¥" + s;
+  }
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  }
+  function toast(msg) {
+    const t = $("#toast");
+    t.textContent = msg; t.classList.add("show");
+    clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove("show"), 2200);
+  }
+  function colorList(data) {
+    const used = new Set();
+    return data.map((d, i) => {
+      let c = d.color || PALETTE[i % PALETTE.length];
+      if (used.has(c)) { let k = 0; do { c = PALETTE[(i + k) % PALETTE.length]; k++; } while (used.has(c) && k <= PALETTE.length); }
+      used.add(c); return c;
+    });
+  }
+  function polar(cx, cy, r, deg) {
+    const a = (deg - 90) * Math.PI / 180;
+    return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+  }
+  function ringSlice(cx, cy, rO, rI, a0, a1) {
+    const [ox0, oy0] = polar(cx, cy, rO, a0), [ox1, oy1] = polar(cx, cy, rO, a1);
+    const [ix1, iy1] = polar(cx, cy, rI, a1), [ix0, iy0] = polar(cx, cy, rI, a0);
+    const large = (a1 - a0) > 180 ? 1 : 0;
+    return `M ${ox0.toFixed(2)} ${oy0.toFixed(2)} A ${rO} ${rO} 0 ${large} 1 ${ox1.toFixed(2)} ${oy1.toFixed(2)} `
+         + `L ${ix1.toFixed(2)} ${iy1.toFixed(2)} A ${rI} ${rI} 0 ${large} 0 ${ix0.toFixed(2)} ${iy0.toFixed(2)} Z`;
+  }
+  function renderDonut({ box, legend, data, title = "总计", empty = "本期暂无数据", centerValue = null }) {
+    const boxEl = $(box), legEl = legend ? $(legend) : null;
+    if (!boxEl) return;
+    if (!data || !data.length) { boxEl.innerHTML = `<p class="muted" style="text-align:center;padding:24px 0">${empty}</p>`; if (legEl) legEl.innerHTML = ""; return; }
+    const colors = colorList(data);
+    const total = data.reduce((a, b) => a + b.total, 0);
+    const cx = 110, cy = 110, rO = 92, rI = 58;
+    let ang = 0;
+    const slices = data.map((d, i) => {
+      const frac = total ? d.total / total : 0;
+      const a0 = ang; let a1 = ang + frac * 360; if (a1 - a0 > 359.99) a1 = a0 + 359.99; ang = a1;
+      const [lx, ly] = polar(cx, cy, (rO + rI) / 2, (a0 + a1) / 2);
+      const label = frac >= 0.06 ? `<text x="${lx.toFixed(1)}" y="${(ly + 4).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="600" fill="#fff" pointer-events="none">${(frac * 100).toFixed(0)}%</text>` : "";
+      return `<g class="slice" data-cat="${esc(d.category)}" style="cursor:pointer"><path d="${ringSlice(cx, cy, rO, rI, a0, a1)}" fill="${colors[i]}"><title>${esc(d.category)}：${fmt(d.total)}（${d.count} 笔）</title></path>${label}</g>`;
+    }).join("");
+    boxEl.innerHTML = `<svg class="donut" viewBox="0 0 220 220" width="220" height="220">${slices}
+      <text x="110" y="105" text-anchor="middle" font-size="12" fill="#8a909c">${esc(title)}</text>
+      <text x="110" y="126" text-anchor="middle" font-size="16" font-weight="700" fill="#15171c">${fmt(centerValue != null ? centerValue : total)}</text></svg>`;
+    if (legEl) legEl.innerHTML = data.map((d, i) => {
+      const pct = total ? ((d.total / total) * 100).toFixed(1) : "0.0";
+      return `<span class="leg-item" data-cat="${esc(d.category)}" style="cursor:pointer"><i style="background:${colors[i]}"></i>${esc(d.category)} <b>${pct}%</b><em>${fmt(d.total)}</em></span>`;
+    }).join("");
+  }
+  function renderRank(el, data, topN = 10) {
+    if (!el) return;
+    if (!data || !data.length) { el.innerHTML = `<p class="muted" style="text-align:center;padding:24px 0">本期暂无数据</p>`; return; }
+    const colors = colorList(data);
+    const top = data.slice(0, topN), max = Math.max(...top.map(d => d.total), 1);
+    const total = data.reduce((a, b) => a + b.total, 0) || 1;
+    const doAnim = !REDUCE_MOTION();
+    el.innerHTML = top.map((d, i) => {
+      const w = Math.max(2, (d.total / max) * 100), pct = ((d.total / total) * 100).toFixed(1);
+      const delay = doAnim ? ` style="animation-delay:${(i * 0.045).toFixed(3)}s"` : "";
+      return `<div class="rank-row" data-cat="${esc(d.category)}" style="cursor:pointer">
+        <span class="rank-name" title="${esc(d.category)}">${esc(d.category)}</span>
+        <span class="rank-track"><span class="rank-bar${doAnim ? " grow" : ""}" style="width:${w}%;background:${colors[i]}"${delay}></span></span>
+        <span class="rank-val">${fmt(d.total)}</span><span class="rank-pct">${pct}%</span></div>`;
+    }).join("");
+  }
+  let STK_UID = 0;
+  function renderStacked(el, legEl, data) {
+    if (!el) return;
+    const labels = (data && data.labels) || [], series = (data && data.series) || [];
+    if (!labels.length || !series.length) { el.innerHTML = `<p class="muted" style="text-align:center;padding:24px 0">暂无数据</p>`; if (legEl) legEl.innerHTML = ""; return; }
+    const colors = colorList(series);
+    const W = 520, H = 220, pl = 48, pr = 10, pt = 12, pb = 30, pw = W - pl - pr, ph = H - pt - pb;
+    const n = labels.length, totals = labels.map((_, i) => series.reduce((a, s) => a + (s.values[i] || 0), 0)), max = Math.max(1, ...totals);
+    const gw = pw / n, bw = Math.min(38, gw * 0.62);
+    const baseY = pt + ph, doAnim = !REDUCE_MOTION(), uid = "stk" + (++STK_UID);
+    let defs = "", groups = "", xlab = "";
+    labels.forEach((lab, i) => {
+      const x = pl + i * gw + (gw - bw) / 2; let y = baseY;
+      let seg = "";
+      series.forEach((s, si) => {
+        const v = s.values[i] || 0; if (v <= 0) return;
+        const h = (v / max) * ph; y -= h;
+        seg += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" fill="${colors[si]}"><title>${lab} ${esc(s.category)} ${fmt(v)}</title></rect>`;
+      });
+      if (doAnim) {
+        const th = baseY - y, topY = y, delay = (i * 0.05).toFixed(3), cid = `${uid}-c${i}`;
+        defs += `<clipPath id="${cid}"><rect x="${(x - 1).toFixed(1)}" y="${baseY.toFixed(1)}" width="${(bw + 2).toFixed(1)}" height="0">`
+          + `<animate attributeName="height" from="0" to="${th.toFixed(2)}" dur="0.55s" begin="${delay}s" fill="freeze" calcMode="spline" keyTimes="0;1" keySplines="0.22 0.68 0.32 1"/>`
+          + `<animate attributeName="y" from="${baseY.toFixed(1)}" to="${topY.toFixed(1)}" dur="0.55s" begin="${delay}s" fill="freeze" calcMode="spline" keyTimes="0;1" keySplines="0.22 0.68 0.32 1"/>`
+          + `</rect></clipPath>`;
+        groups += `<g clip-path="url(#${cid})">${seg}</g>`;
+      } else { groups += seg; }
+      xlab += `<text x="${(pl + i * gw + gw / 2).toFixed(1)}" y="${H - 10}" text-anchor="middle" font-size="9" fill="#8a909c">${lab.slice(2)}</text>`;
+    });
+    const yl = [0, 0.5, 1].map(f => `<line x1="${pl}" y1="${(pt + ph - f * ph).toFixed(1)}" x2="${W - pr}" y2="${(pt + ph - f * ph).toFixed(1)}" stroke="#eceef1"/>
+       <text x="${pl - 6}" y="${(pt + ph - f * ph + 3).toFixed(1)}" text-anchor="end" font-size="9" fill="#9aa3b0">${fmt(max * f).replace(".00", "")}</text>`).join("");
+    el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%"><defs>${defs}</defs>${yl}${groups}${xlab}</svg>`;
+    if (legEl) legEl.innerHTML = series.map((s, si) => `<span class="leg-item"><i style="background:${colors[si]}"></i>${esc(s.category)}</span>`).join("");
+  }
+  let LAST_TREND = null;
+  const REDUCE_MOTION = () =>
+    !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+
+  /* 柱子从 0 生长到目标高度（SMIL：精确控制 y/height，底边固定不动） */
+  function growAnim(delayS, h, y, baseY) {
+    const dur = "0.55s", spl = "0.22 0.68 0.32 1";
+    return `<animate attributeName="height" from="0" to="${h.toFixed(2)}" dur="${dur}" begin="${delayS}s" fill="freeze" calcMode="spline" keyTimes="0;1" keySplines="${spl}"/>`
+      + `<animate attributeName="y" from="${baseY.toFixed(2)}" to="${y.toFixed(2)}" dur="${dur}" begin="${delayS}s" fill="freeze" calcMode="spline" keyTimes="0;1" keySplines="${spl}"/>`;
+  }
+
+  /* 悬停高亮 + 金额气泡提示 */
+  function bindTrendHover(box) {
+    const wrap = box.closest(".chart-box") || box.parentElement;
+    const tip = wrap ? wrap.querySelector(".chart-tip") : null;
+    const svg = box.querySelector("svg");
+    if (!tip || !svg) return;
+    const bars = $$(".bar", svg);
+    const xlabels = $$(".xl", svg);
+
+    function clear() {
+      svg.classList.remove("has-hot");
+      bars.forEach(b => b.classList.remove("hot"));
+      xlabels.forEach(l => l.classList.remove("hot"));
+      tip.hidden = true;
+    }
+
+    function show(t) {
+      const kind = t.dataset.k;
+      const m = t.dataset.m, v = Number(t.dataset.v);
+      const isIn = kind === "income";
+      svg.classList.add("has-hot");
+      bars.forEach(b => b.classList.toggle("hot", b === t));
+      xlabels.forEach(l => l.classList.toggle("hot", l.dataset.m === m));
+      tip.innerHTML =
+        `<div class="tip-h"><i class="tip-dot" style="background:${isIn ? C_GREEN : C_RED}"></i>${esc(m)} · ${isIn ? "收入" : "支出"}</div>` +
+        `<div class="tip-v">¥${fmt(v)}</div>`;
+      tip.hidden = false;
+      const r = t.getBoundingClientRect(), wr = wrap.getBoundingClientRect();
+      const tw = tip.offsetWidth, th = tip.offsetHeight;
+      const cx = r.left - wr.left + r.width / 2;
+      const above = r.top - wr.top - 10;
+      if (above - th >= 0) {
+        tip.style.transform = "translate(-50%, -100%)";
+        tip.style.left = Math.max(tw / 2 + 4, Math.min(cx, wr.width - tw / 2 - 4)) + "px";
+        tip.style.top = above + "px";
+      } else {
+        tip.style.transform = "translate(-50%, 0)";
+        tip.style.left = Math.max(tw / 2 + 4, Math.min(cx, wr.width - tw / 2 - 4)) + "px";
+        tip.style.top = (r.bottom - wr.top + 10) + "px";
+      }
+    }
+
+    svg.addEventListener("mouseover", e => {
+      const t = e.target.closest ? e.target.closest(".bar") : null;
+      if (t) show(t);
+    });
+    svg.addEventListener("mouseout", e => {
+      const rel = e.relatedTarget;
+      if (rel && rel.closest && rel.closest(".bar")) return;
+      clear();
+    });
+    svg.addEventListener("mouseleave", clear);
+  }
+
+  function renderTrend(t, animate) {
+    LAST_TREND = t;
+    const box = $("#trend");
+    if (!box) return;
+    const labels = t.labels, inc = t.income, exp = t.expense;
+    const W = Math.max(parseInt(box.clientWidth) || 520, 320);
+    const H = 200;
+    const pl = 40, pr = 10, pt = 14, pb = 26;
+    const pw = W - pl - pr, ph = H - pt - pb;
+    const max = Math.max(1, ...inc, ...exp);
+    const n = labels.length;
+    const gw = pw / n;
+    const bw = Math.max(6, gw * 0.46);
+    const baseY = pt + ph;
+    const doAnim = animate !== false && !REDUCE_MOTION();
+    let bars = "", xlab = "";
+    inc.forEach((v, i) => {
+      const x = pl + i * gw + gw / 2;
+      const hE = (exp[i] / max) * ph, hI = (v / max) * ph;
+      const yE = baseY - hE, yI = baseY - hI;
+      const dE = (i * 0.045).toFixed(3), dI = (i * 0.045 + 0.022).toFixed(3);
+      const aE = doAnim ? growAnim(dE, hE, yE, baseY) : "";
+      const aI = doAnim ? growAnim(dI, hI, yI, baseY) : "";
+      bars += `<rect class="bar" data-m="${labels[i]}" data-k="expense" data-v="${exp[i]}" x="${(x - bw - 0.8).toFixed(1)}" y="${(doAnim ? baseY : yE).toFixed(1)}" width="${bw.toFixed(1)}" height="${(doAnim ? 0 : hE).toFixed(1)}" rx="3" fill="${C_RED}">${aE}</rect>`;
+      bars += `<rect class="bar" data-m="${labels[i]}" data-k="income" data-v="${v}" x="${(x + 0.8).toFixed(1)}" y="${(doAnim ? baseY : yI).toFixed(1)}" width="${bw.toFixed(1)}" height="${(doAnim ? 0 : hI).toFixed(1)}" rx="3" fill="${C_GREEN}">${aI}</rect>`;
+      // trend-xlabel-compact-2026-11：窄屏缩小字号并改用「12月」短标签，避免 12 个月标签堆叠
+      const mm = labels[i].split("-")[1] || labels[i].slice(-2);
+      const xText = (gw < 30) ? `${mm}月` : labels[i].slice(2);
+      const xFs = Math.max(8, Math.min(10, +(gw / 3.2).toFixed(1)));
+      xlab += `<text class="xl" data-m="${labels[i]}" x="${x}" y="${H - 8}" text-anchor="middle" font-size="${xFs}" fill="#8a909c">${xText}</text>`;
+    });
+    const yl = [0, 0.5, 1].map(f => `<line x1="${pl}" y1="${(pt + ph - f * ph).toFixed(1)}" x2="${W - pr}" y2="${(pt + ph - f * ph).toFixed(1)}" stroke="#eceef1"/>
+       <text x="${pl - 5}" y="${(pt + ph - f * ph + 3).toFixed(1)}" text-anchor="end" font-size="9" fill="#8a909c">${fmt(max * f).replace(".00", "")}</text>`).join("");
+    box.innerHTML = `<svg class="trend-svg" viewBox="0 0 ${W} ${H}" width="100%" style="display:block" preserveAspectRatio="xMidYMid meet">${yl}${bars}${xlab}
+      <rect x="${pl + 4}" y="${pt - 4}" width="10" height="8" rx="2" fill="${C_GREEN}"/><text x="${pl + 18}" y="${pt + 3}" font-size="9" fill="#8a909c">收入</text>
+      <rect x="${pl + 58}" y="${pt - 4}" width="10" height="8" rx="2" fill="${C_RED}"/><text x="${pl + 72}" y="${pt + 3}" font-size="9" fill="#8a909c">支出</text></svg>`;
+    bindTrendHover(box);
+  }
+  if (!window.__trendResizeBound) {
+    window.__trendResizeBound = true;
+    let _rt;
+    window.addEventListener('resize', () => { clearTimeout(_rt); _rt = setTimeout(() => { if (LAST_TREND) renderTrend(LAST_TREND, false); }, 150); });
+  }
+
+  /* ============ Mock 数据 ============ */
+  const SUM = { income: 28600.00, expense: 15820.50, balance: 12779.50, count: 342 };
+  const CAT_EXP = [
+    { category: "餐饮", total: 4200.00, count: 96, color: "#3b6ef5" },
+    { category: "居住", total: 3200.00, count: 3, color: "#FF7043" },
+    { category: "购物", total: 2450.00, count: 41, color: "#AB47BC" },
+    { category: "交通", total: 1860.00, count: 52, color: "#26A69A" },
+    { category: "娱乐", total: 980.00, count: 18, color: "#EC407A" },
+    { category: "宠物", total: 600.00, count: 9, color: "#FFA726" },
+    { category: "医疗", total: 530.50, count: 4, color: "#66BB6A" },
+  ];
+  const CAT_INC = [
+    { category: "工资", total: 25000.00, count: 1, color: "#18a558" },
+    { category: "理财收益", total: 3600.00, count: 12, color: "#3b6ef5" },
+  ];
+  const TREND = {
+    labels: ["2025-11","2025-12","2026-01","2026-02","2026-03","2026-04","2026-05","2026-06","2026-07","2026-08","2026-09","2026-10"],
+    income:  [24500,26800,25000,25000,26000,25000,27200,25000,29500,25000,26100,28600],
+    expense: [15200,18900,17400,13100,16800,15900,16200,20400,15300,17100,14900,15820.5],
+  };
+  const STACKED = {
+    labels: ["2026-05","2026-06","2026-07","2026-08","2026-09","2026-10"],
+    series: [
+      { category: "餐饮", values: [1420,1680,1390,1520,1380,4200] },
+      { category: "居住", values: [3200,3200,3200,3200,3200,3200] },
+      { category: "购物", values: [980,1420,860,1180,1020,2450] },
+      { category: "交通", values: [760,840,690,920,780,1860] },
+      { category: "娱乐", values: [430,520,410,560,470,980] },
+    ],
+  };
+  const TX = [
+    { id: 1, date: "2026-10-31", category: "餐饮", subcategory: "", account: "微信", counterparty: "海底捞", note: "聚餐 AA", amount: -328.00, direction: "expense" },
+    { id: 2, date: "2026-10-30", category: "购物", subcategory: "数码", account: "支付宝", counterparty: "京东", note: "机械键盘", amount: -459.00, direction: "expense" },
+    { id: 3, date: "2026-10-28", category: "工资", subcategory: "", account: "招商银行", counterparty: "公司", note: "10月工资", amount: 25000.00, direction: "income" },
+    { id: 4, date: "2026-10-27", category: "交通", subcategory: "", account: "微信", counterparty: "滴滴出行", note: "机场往返", amount: -86.50, direction: "expense" },
+    { id: 5, date: "2026-10-25", category: "宠物", subcategory: "", account: "支付宝", counterparty: "宠物医院", note: "猫三联", amount: -320.00, direction: "expense" },
+    { id: 6, date: "2026-10-22", category: "娱乐", subcategory: "游戏", account: "微信", counterparty: "Steam", note: "年度大作", amount: -298.00, direction: "expense" },
+    { id: 7, date: "2026-10-20", category: "餐饮", subcategory: "", account: "支付宝", counterparty: "美团", note: "周末火锅", amount: -168.00, direction: "expense" },
+    { id: 8, date: "2026-10-18", category: "理财收益", subcategory: "", account: "天天基金", counterparty: "", note: "货币基金", amount: 3600.00, direction: "income" },
+    { id: 9, date: "2026-10-15", category: "居住", subcategory: "房租", account: "招商银行", counterparty: "房东", note: "10月房租", amount: -3200.00, direction: "expense" },
+    { id: 10, date: "2026-10-12", category: "医疗", subcategory: "", account: "医保", counterparty: "社区卫生服务中心", note: "体检", amount: -530.50, direction: "expense" },
+    { id: 11, date: "2026-10-08", category: "交通", subcategory: "", account: "微信", counterparty: "地铁", note: "通勤卡充值", amount: -200.00, direction: "expense" },
+    { id: 12, date: "2026-10-05", category: "购物", subcategory: "日用", account: "淘宝", counterparty: "天猫超市", note: "日用品", amount: -156.80, direction: "expense" },
+  ];
+  const CATS = [
+    { name: "餐饮", icon: "🍜", type: "expense", color: "#FF7043", keywords: ["麦当劳", "肯德基", "美团", "饿了么", "餐厅"] },
+    { name: "交通", icon: "🚗", type: "expense", color: "#42A5F5", keywords: ["滴滴", "地铁", "加油", "高铁", "飞机"] },
+    { name: "购物", icon: "🛍️", type: "expense", color: "#AB47BC", keywords: ["京东", "淘宝", "天猫", "超市"] },
+    { name: "居住", icon: "🏠", type: "expense", color: "#26A69A", keywords: ["房租", "物业", "水电", "燃气"] },
+    { name: "娱乐", icon: "🎮", type: "expense", color: "#EC407A", keywords: ["Steam", "电影", "游戏", "演出"] },
+    { name: "宠物", icon: "🐱", type: "expense", color: "#8D6E63", keywords: ["猫", "狗", "宠物医院", "猫粮"] },
+    { name: "工资", icon: "💰", type: "income", color: "#5C6BC0", keywords: ["工资", "薪资", "公司"] },
+    { name: "理财收益", icon: "📈", type: "income", color: "#26C6DA", keywords: ["基金", "股票", "利息", "理财"] },
+  ];
+  const QA_PRESETS = {
+    "本月餐饮支出多少": {
+      answer: "2026 年 10 月餐饮共支出 ¥4,200.00，占本月总支出 26.6%。",
+      period: "2026-10", metric: "expense", income: 28600, expense: 15820.5,
+      breakdown: [
+        { category: "正餐", total: 2180.00, count: 32 },
+        { category: "外卖", total: 1260.00, count: 48 },
+        { category: "咖啡饮品", total: 520.00, count: 16 },
+        { category: "零食", total: 240.00, count: 10 },
+      ],
+      items: [
+        { date: "2026-10-31", category: "正餐", amount: -328.00, note: "海底捞 聚餐 AA" },
+        { date: "2026-10-20", category: "正餐", amount: -168.00, note: "美团 周末火锅" },
+        { date: "2026-10-14", category: "外卖", amount: -42.50, note: "饿了么 午饭" },
+        { date: "2026-10-09", category: "咖啡饮品", amount: -36.00, note: "瑞幸" },
+      ],
+      itemsTotal: 96,
+    },
+    "上个月收入多少": {
+      answer: "2026 年 9 月收入 ¥26,100.00，主要来自工资（¥25,000.00）+ 理财收益（¥1,100.00）。",
+      period: "2026-09", metric: "income", income: 26100, expense: 14900,
+      breakdown: [
+        { category: "工资", total: 25000.00, count: 1 },
+        { category: "理财收益", total: 1100.00, count: 9 },
+      ],
+      items: [], itemsTotal: 0,
+    },
+    "今年结余多少": {
+      answer: "2026 年至今累计结余 ¥86,420.00（收入 ¥312,000.00 / 支出 ¥225,580.00）。",
+      period: "2026-01 ~ 2026-10", metric: "balance", income: 312000, expense: 225580,
+      breakdown: [], items: [], itemsTotal: 0,
+    },
+    "最近3个月交通花了多少": {
+      answer: "近 3 个月（2026-08 ~ 2026-10）交通共支出 ¥5,240.00。",
+      period: "2026-08 ~ 2026-10", metric: "expense", income: 0, expense: 5240,
+      breakdown: [
+        { category: "滴滴/打车", total: 2680.00, count: 41 },
+        { category: "地铁/公交", total: 1560.00, count: 88 },
+        { category: "加油", total: 1000.00, count: 3 },
+      ],
+      items: [
+        { date: "2026-10-27", category: "滴滴/打车", amount: -86.50, note: "机场往返" },
+        { date: "2026-10-08", category: "地铁/公交", amount: -200.00, note: "通勤卡充值" },
+        { date: "2026-09-30", category: "加油", amount: -400.00, note: "92# 加满" },
+      ],
+      itemsTotal: 132,
+    },
+  };
+
+  /* ============ 渲染 ============ */
+  function txRowHTML(r) {
+    return `<tr data-id="${r.id}">
+      <td data-col="direction"><span class="pill ${r.direction}">${r.direction === "income" ? "收入" : "支出"}</span></td>
+      <td data-col="date">${esc(r.date)}</td>
+      <td data-col="category"><span class="tag">${esc(r.category)}${r.subcategory ? '<span class="muted"> / ' + esc(r.subcategory) + '</span>' : ''}</span></td>
+      <td data-col="account">${esc(r.account)}</td>
+      <td data-col="counterparty">${esc(r.counterparty)}</td>
+      <td data-col="note" class="tx-note">${esc(r.note)}</td>
+      <td data-col="amount" class="amt ${r.direction}">${fmt(r.amount)}</td>
+      <td class="tx-op" data-col="op"><button class="row-link">编辑</button> <button class="row-link danger">删除</button></td>
+    </tr>`;
+  }
+  // ---------------- 分类管理（演示：内存 mock，无后端） ----------------
+  const CAT_SUBS = {
+    "餐饮": [
+      { id: 1, name: "麦当劳", type: "expense", icon: "🍟", color: "#FF7043", keywords: ["麦当劳", "KFC"] },
+      { id: 2, name: "美团外卖", type: "expense", icon: "🛵", color: "#FFC300", keywords: ["美团", "外卖"] },
+      { id: 3, name: "火锅", type: "expense", icon: "🍲", color: "#E57373", keywords: ["海底捞", "火锅"] },
+    ],
+    "交通": [
+      { id: 4, name: "公共交通", type: "expense", icon: "🚇", color: "#42A5F5", keywords: ["地铁", "公交"] },
+      { id: 5, name: "打车", type: "expense", icon: "🚕", color: "#5C6BC0", keywords: ["滴滴", "出租车"] },
+    ],
+    "购物": [{ id: 6, name: "日用品", type: "expense", icon: "🧴", color: "#AB47BC", keywords: ["超市", "便利店"] }],
+    "居住": [{ id: null, name: "房租", type: null, icon: "●", color: "#90A4AE", keywords: [], from_tx: true }],
+    "娱乐": [],
+    "宠物": [],
+    "工资": [],
+    "理财收益": [],
+  };
+  let CAT_OPEN = {};
+  let CAT_ACTIVE = "";
+  let CE = { mode: "", name: "", parent: "", id: null, kws: [] };
+
+  function catTypeLabel(t) {
+    return t === "income" ? "收入" : t === "expense" ? "支出" : "收支";
+  }
+  function hexToRgba(hex, a) {
+    let h = String(hex || "#3b6ef5").replace("#", "");
+    if (h.length === 3) h = h.split("").map(x => x + x).join("");
+    const n = parseInt(h, 16);
+    if (isNaN(n)) return `rgba(59,110,245,${a})`;
+    return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+  }
+  function renderCatList() {
+    $("#cat-list").innerHTML = CATS.map((c, i) => {
+      const subs = CAT_SUBS[c.name] || [];
+      const open = !!CAT_OPEN[c.name];
+      const color = c.color || PALETTE[i % PALETTE.length];
+      const tint = hexToRgba(color, 0.12);
+      const TILTS = [-2.4, 1.8, -1.2, 2.6, -0.6, 1.4];
+      const WIDTHS = [270, 300, 250, 286, 262];
+      const rot = TILTS[i % TILTS.length];
+      const w = WIDTHS[i % WIDTHS.length];
+      const subRows = subs.map(s => {
+        const sid = (s.id === null || s.id === undefined) ? "" : s.id;
+        return `<div class="sub-item">
+        <span class="sub-name"><span class="sub-emoji">${esc(s.icon || "●")}</span><span class="sub-label">${esc(s.name)}</span>${s.from_tx ? '<span class="muted">仅历史值</span>' : ""}</span>
+        <button class="btn ghost sm" data-edit-sub data-parent="${esc(c.name)}" data-name="${esc(s.name)}" data-id="${sid}">修改</button>
+        <button class="btn danger sm" data-del-sub data-parent="${esc(c.name)}" data-name="${esc(s.name)}" data-id="${sid}">删除</button>
+      </div>`;
+      }).join("");
+      return `<div class="cat-sticker${open ? " open" : ""}${CAT_ACTIVE === c.name ? " active" : ""}" data-name="${esc(c.name)}" style="--accent:${esc(color)};--tint:${tint};--rot:${rot}deg;--w:${w}px">
+      <span class="sticker-tape"></span>
+      <div class="sticker-head">
+        <span class="sticker-icon" style="background:${tint}">${esc(c.icon || "●")}</span>
+        <div class="sticker-title">
+          <b>${esc(c.name)}</b>
+          <span class="pill ${esc(c.type || "expense")}">${catTypeLabel(c.type)}</span>
+        </div>
+      </div>
+      <div class="sticker-kw chips">${(c.keywords || []).map(k => `<span class="chip">${esc(k)}</span>`).join("") || '<span class="muted">无关键词规则</span>'}</div>
+      <div class="sticker-foot">
+        <button class="btn ghost sm" data-edit-cat="${esc(c.name)}">修改</button>
+        <button class="btn danger sm" data-del-cat="${esc(c.name)}">删除</button>
+        <button class="btn ghost sm sub-toggle" data-toggle="${esc(c.name)}" aria-expanded="${open}">二级分类 <span class="sub-count">${subs.length}</span><span class="sub-caret">${open ? "▾" : "▸"}</span></button>
+      </div>
+      <div class="cat-subs">
+        ${subRows || '<div class="sub-empty">暂无二级分类</div>'}
+        <button class="btn ghost sm add-sub-btn" data-add-sub="${esc(c.name)}">＋ 添加二级分类</button>
+      </div>
+    </div>`;
+    }).join("");
+  }
+  function renderCeKws() {
+    const box = $("#ce-kws");
+    if (!CE.kws.length) { box.innerHTML = '<span class="muted">还没有关键词</span>'; return; }
+    box.innerHTML = CE.kws.map((k, i) =>
+      `<span class="chip kw">${esc(k)}<span class="x" data-kw-del="${i}" title="移除">×</span></span>`).join("");
+  }
+  function openCatEditor(name) {
+    const c = CATS.find(x => x.name === name);
+    if (!c) return;
+    CE = { mode: "cat", name: c.name, parent: "", id: null, kws: [...(c.keywords || [])] };
+    $("#ce-title").textContent = "修改一级分类";
+    $("#ce-sub").textContent = "改名会同步更新已归类该分类的交易，以及它下面的二级分类归属。";
+    $("#ce-name").value = c.name;
+    $("#ce-type").value = c.type || "expense";
+    $("#ce-icon").value = c.icon || "🏷️";
+    $("#ce-color").value = c.color || "#3b6ef5";
+    $("#ce-parent-field").style.display = "none";
+    $("#ce-kw-input").value = "";
+    $("#ce-err").textContent = "";
+    renderCeKws();
+    $("#cat-edit-modal").classList.add("show");
+  }
+  function openSubEditor(parent, sub) {
+    const isNew = !sub;
+    CE = {
+      mode: "sub", name: sub ? sub.name : "", parent,
+      id: sub && sub.id !== null && sub.id !== undefined ? sub.id : null,
+      kws: sub ? [...(sub.keywords || [])] : [],
+    };
+    $("#ce-title").textContent = isNew ? "新增二级分类" : "修改二级分类";
+    $("#ce-sub").textContent = isNew
+      ? `归属「${parent}」。关键词命中时会优先归入这个二级分类。`
+      : "改名 / 换归属会同步更新已归类到它的交易。";
+    $("#ce-name").value = CE.name;
+    $("#ce-type").value = (sub && sub.type) || "expense";
+    $("#ce-icon").value = (sub && sub.icon) || "●";
+    $("#ce-color").value = (sub && sub.color) || "#90A4AE";
+    $("#ce-parent-field").style.display = "";
+    $("#ce-parent").innerHTML = CATS.map(c =>
+      `<option value="${esc(c.name)}"${c.name === parent ? " selected" : ""}>${esc(c.name)}</option>`).join("");
+    $("#ce-kw-input").value = "";
+    $("#ce-err").textContent = "";
+    renderCeKws();
+    $("#cat-edit-modal").classList.add("show");
+  }
+  $("#ce-kws").addEventListener("click", (e) => {
+    const x = e.target.closest("[data-kw-del]");
+    if (!x) return;
+    CE.kws.splice(Number(x.dataset.kwDel), 1);
+    renderCeKws();
+  });
+  function addCeKws() {
+    const inp = $("#ce-kw-input");
+    const parts = inp.value.split(/[,，]/).map(s => s.trim()).filter(Boolean);
+    if (!parts.length) return;
+    parts.forEach(p => { if (!CE.kws.includes(p)) CE.kws.push(p); });
+    inp.value = "";
+    renderCeKws();
+  }
+  $("#ce-kw-input").addEventListener("keydown", e => {
+    if (e.key === "Enter") { e.preventDefault(); addCeKws(); }
+  });
+  $("#ce-kw-input").addEventListener("blur", addCeKws);
+  $("#ce-cancel").addEventListener("click", () => $("#cat-edit-modal").classList.remove("show"));
+  $("#cat-edit-modal").addEventListener("click", e => {
+    if (e.target.id === "cat-edit-modal") $("#cat-edit-modal").classList.remove("show");
+  });
+  $("#ce-save").addEventListener("click", () => {
+    const name = $("#ce-name").value.trim();
+    if (!name) { $("#ce-err").textContent = "名称不能为空"; return; }
+    if (CE.mode === "cat") {
+      const c = CATS.find(x => x.name === CE.name);
+      if (!c) return;
+      const old = c.name;
+      c.name = name; c.type = $("#ce-type").value;
+      c.icon = $("#ce-icon").value || "●"; c.color = $("#ce-color").value || "#3b6ef5";
+      c.keywords = [...CE.kws];
+      if (old !== name && CAT_SUBS[old]) { CAT_SUBS[name] = CAT_SUBS[old]; delete CAT_SUBS[old]; }
+    } else {
+      const parent = $("#ce-parent").value;
+      const list = CAT_SUBS[parent] = CAT_SUBS[parent] || [];
+      const item = { id: CE.id === null ? Math.floor(Math.random() * 9000 + 1000) : CE.id,
+                     name, type: $("#ce-type").value, icon: $("#ce-icon").value || "●",
+                     color: $("#ce-color").value || "#3b6ef5", keywords: [...CE.kws] };
+      const idx = list.findIndex(s => s.name === CE.name || (CE.id !== null && s.id === CE.id));
+      if (idx >= 0) list[idx] = item; else list.push(item);
+      if (CE.parent !== parent && CAT_SUBS[CE.parent]) {
+        CAT_SUBS[CE.parent] = CAT_SUBS[CE.parent].filter(s => s.name !== CE.name);
+      }
+    }
+    $("#cat-edit-modal").classList.remove("show");
+    renderCatList();
+    toast("已保存（演示数据）");
+  });
+  $("#cat-list").addEventListener("click", (e) => {
+    const t = e.target.closest("button");
+    if (t) {
+      if (t.hasAttribute("data-toggle")) {
+        CAT_OPEN[t.dataset.toggle] = !CAT_OPEN[t.dataset.toggle];
+        renderCatList();
+      } else if (t.hasAttribute("data-add-sub")) {
+        openSubEditor(t.dataset.addSub, null);
+      } else if (t.hasAttribute("data-edit-sub")) {
+        const sid = t.dataset.id === "" ? null : Number(t.dataset.id);
+        const found = (CAT_SUBS[t.dataset.parent] || []).find(s => s.name === t.dataset.name);
+        openSubEditor(t.dataset.parent, found || { name: t.dataset.name, id: sid, keywords: [], icon: "●", color: "#90A4AE" });
+      } else if (t.hasAttribute("data-del-sub")) {
+        const list = CAT_SUBS[t.dataset.parent] || [];
+        const n = list.length;
+        CAT_SUBS[t.dataset.parent] = list.filter(s => s.name !== t.dataset.name);
+        if (CAT_SUBS[t.dataset.parent].length === n) {
+          CAT_SUBS[t.dataset.parent] = list.filter(s => s.id !== Number(t.dataset.id));
+        }
+        renderCatList();
+        toast("已删除二级分类（演示数据）");
+      } else if (t.hasAttribute("data-edit-cat")) {
+        openCatEditor(t.dataset.editCat);
+      } else if (t.hasAttribute("data-del-cat")) {
+        const name = t.dataset.delCat;
+        const i = CATS.findIndex(c => c.name === name);
+        if (i >= 0) CATS.splice(i, 1);
+        delete CAT_SUBS[name];
+        renderCatList();
+        toast("已删除一级分类（演示数据）");
+      }
+      return;
+    }
+    // 点击贴纸卡片本身（非按钮、非操作区）→ 切换 active，弹出/收起 修改/删除/二级分类
+    const sticker = e.target.closest(".cat-sticker");
+    if (sticker && !e.target.closest(".cat-subs") && !e.target.closest(".sticker-foot")) {
+      const name = sticker.dataset.name;
+      CAT_ACTIVE = (CAT_ACTIVE === name) ? "" : name;
+      renderCatList();
+    }
+  });
+
+  // 新增分类贴纸：点「＋ 新增分类」展开表单
+  const catAddSticker = document.getElementById("cat-add-sticker");
+  if (catAddSticker) {
+    catAddSticker.querySelector(".cat-add-trigger").addEventListener("click", () => {
+      catAddSticker.classList.toggle("open");
+    });
+    $("#cat-add").addEventListener("click", () => {
+      const name = $("#cat-name").value.trim();
+      if (!name) { toast("请填写分类名称"); return; }
+      if (CATS.some(c => c.name === name)) { toast("已存在同名分类"); return; }
+      const kws = $("#cat-keywords").value.split(/[,，]/).map(s => s.trim()).filter(Boolean);
+      CATS.push({
+        name,
+        type: $("#cat-type").value,
+        icon: $("#cat-icon").value || "🏷️",
+        color: $("#cat-color").value || "#3b6ef5",
+        keywords: kws,
+      });
+      CAT_SUBS[name] = [];
+      $("#cat-name").value = ""; $("#cat-keywords").value = "";
+      catAddSticker.classList.remove("open");
+      renderCatList();
+      toast("分类已添加（演示数据）");
+    });
+  }
+  function openCatDetail(name) {
+    const box = $("#cat-modal");
+    box.classList.add("show");
+    $("#cat-modal-title").textContent = "分类明细：" + name;
+    const cat = CAT_EXP.find(c => c.category === name) || CAT_INC.find(c => c.category === name);
+    const arr = cat && cat.count ? TX.filter(t => t.category === name) : [];
+    $("#cat-modal-sub").textContent = `演示分类「${name}」，示意 ${arr.length} 笔明细`;
+    $("#cat-detail-table tbody").innerHTML = arr.length ? arr.map(r => {
+      const amt = Math.abs(r.amount);
+      return `<tr><td>${esc(r.date)}</td><td>${esc(r.category)}</td>
+        <td class="amt ${r.direction}">${fmt(r.amount)}</td>
+        <td style="text-align:right">100%</td><td style="text-align:right">—</td>
+        <td>${esc(r.note || r.counterparty || "")}</td></tr>`;
+    }).join("") : `<tr><td colspan="6" class="muted" style="text-align:center;padding:18px">该分类下暂无示例明细</td></tr>`;
+  }
+  function demoAsk(text) {
+    text = (text || "").trim();
+    if (!text) return;
+    const thread = $("#qa-thread");
+    thread.insertAdjacentHTML("beforeend", `
+      <div class="qa-msg user">
+        <div class="qa-avatar">我</div>
+        <div class="qa-bubble">${esc(text)}</div>
+      </div>`);
+    const mid = "q" + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
+    thread.insertAdjacentHTML("beforeend", `
+      <div class="qa-msg ai">
+        <div class="qa-avatar">AI</div>
+        <div class="qa-bubble" id="bubble-${mid}"><span class="muted">正在查询…</span></div>
+      </div>`);
+    thread.scrollTop = thread.scrollHeight;
+
+    const res = QA_PRESETS[text] || {
+      answer: "（演示）未匹配的示例问题，可点击上方预设问题查看效果。",
+      period: "—", metric: "expense", income: 0, expense: 0, breakdown: [], items: [], itemsTotal: 0,
+    };
+    const bd = res.breakdown || [], items = res.items || [];
+    let html = `<div style="font-size:16px;font-weight:600">${esc(res.answer)}</div>
+      <div class="muted" style="margin-top:6px">区间：${esc(res.period)} · 收入 ${fmt(res.income)} / 支出 ${fmt(res.expense)}</div>`;
+    if (bd.length) html += `<div class="qa-chart"><h4>分类构成（各分类占比）</h4><div id="qa-donut-${mid}"></div><div class="legend" id="qa-donut-legend-${mid}"></div></div>`;
+    if (items.length) html += `<div class="qa-detail"><h4>对应交易明细</h4>
+      <div class="muted">共命中 ${res.itemsTotal} 笔，按金额从大到小显示前 ${items.length} 笔</div>
+      <div style="max-height:320px;overflow:auto;margin-top:6px"><table class="map-table"><thead><tr>
+        <th>日期</th><th>分类</th><th style="text-align:right">金额</th><th>备注 / 商户</th></tr></thead><tbody>
+        ${items.map(r => `<tr><td>${esc(r.date)}</td><td>${esc(r.category)}</td>
+          <td class="amt ${r.amount < 0 ? 'expense' : 'income'}">${fmt(r.amount)}</td>
+          <td>${esc(r.note || r.counterparty || "")}</td></tr>`).join("")}</tbody></table></div></div>`;
+    const bubble = document.getElementById("bubble-" + mid);
+    bubble.innerHTML = html;
+    if (bd.length) renderDonut({ box: "#qa-donut-" + mid, legend: "#qa-donut-legend-" + mid, data: bd, title: "合计", empty: "无数据" });
+    thread.scrollTop = thread.scrollHeight;
+  }
+
+  function renderAll() {
+    $("#dash-stats").innerHTML = `
+      <div class="stat income"><div class="k">收入</div><div class="v">${fmt(SUM.income)}</div></div>
+      <div class="stat expense"><div class="k">支出</div><div class="v">${fmt(SUM.expense)}</div></div>
+      <div class="stat"><div class="k">结余</div><div class="v">${fmt(SUM.balance)}</div></div>
+      <div class="stat"><div class="k">笔数</div><div class="v">${SUM.count}</div></div>`;
+    renderDonut({ box: "#pie", legend: "#pie-legend", data: CAT_EXP, title: "总支出", empty: "暂无支出" });
+    renderDonut({ box: "#pie-income", legend: "#pie-income-legend", data: CAT_INC, title: "总收入", empty: "暂无收入" });
+    renderTrend(TREND);
+    renderRank($("#rank"), CAT_EXP);
+    renderStacked($("#stacked"), $("#stacked-legend"), STACKED);
+    renderDonut({ box: "#tx-donut", legend: "#tx-donut-legend", data: CAT_EXP, title: "合计", empty: "无数据" });
+    $("#tx-chart-sum").textContent = `共 ${TX.length} 笔（演示截取） · 收入 ${fmt(SUM.income)} / 支出 ${fmt(SUM.expense)} · 结余 ${fmt(SUM.balance)}`;
+    $("#tx-table tbody").innerHTML = TX.map(txRowHTML).join("");
+    renderCatList();
+  }
+
+  /* ============ 交互 ============ */
+  $$(".nav button").forEach(b => b.addEventListener("click", () => {
+    $$(".nav button").forEach(x => x.classList.remove("active"));
+    $$(".tab").forEach(x => x.classList.remove("active"));
+    b.classList.add("active");
+    $("#tab-" + b.dataset.tab).classList.add("active");
+  }));
+  $("#cat-modal-close").addEventListener("click", () => $("#cat-modal").classList.remove("show"));
+  $("#cat-modal").addEventListener("click", e => { if (e.target.id === "cat-modal") $("#cat-modal").classList.remove("show"); });
+  $$("#pie .slice, #pie-legend .leg-item, #rank .rank-row, #pie-income .slice, #pie-income-legend .leg-item").forEach(el =>
+    el.addEventListener("click", () => openCatDetail(el.dataset.cat)));
+  $$("#tx-donut .slice, #tx-donut-legend .leg-item").forEach(el =>
+    el.addEventListener("click", () => openCatDetail(el.dataset.cat)));
+  $("#qa-ask").addEventListener("click", () => demoAsk($("#qa-text").value));
+  $("#qa-text").addEventListener("keydown", e => { if (e.key === "Enter") demoAsk($("#qa-text").value); });
+  $$("#tab-qa .chip").forEach(c => c.addEventListener("click", () => { $("#qa-text").value = c.dataset.q; demoAsk(c.dataset.q); }));
+
+  renderAll();
+  </script>
+</body>
+</html>

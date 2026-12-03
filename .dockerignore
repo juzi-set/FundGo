@@ -1,0 +1,18 @@
+__pycache__
+*.pyc
+.git
+data
+.idea
+.vscode
+*.db
+*.db-wal
+*.db-shm
+# 本地环境 / 个人笔记 / 分发辅助：不进构建上下文
+.venv
+.workbuddy
+tests
+tools
+docs
+app-update-*
+*.zip
+.DS_Store
