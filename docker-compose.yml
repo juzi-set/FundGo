@@ -6,8 +6,8 @@ services:
       # 若你能直连 docker.io，删除下面 args 里 PY_BASE 这一行即可。
       args:
         PY_BASE: docker.1panel.live/library/python:3.11-slim
-    image: ai-ledger:1.5.3
-    container_name: ai-ledger
+    image: fund-go:1.7
+    container_name: fund-go
     ports:
       - "8010:8000"
     volumes:
